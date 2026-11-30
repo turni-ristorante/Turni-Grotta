@@ -327,6 +327,7 @@ td.shift-cell-ro{padding:4px 8px;font-size:11px;font-weight:500;}
 .tel-sett .cl.sel{outline:2px solid var(--blue-text);outline-offset:1px;}
 .tel-sett .sg{display:block;font-size:9px;font-weight:700;border-radius:4px;padding:5px 0;line-height:1;}
 .tel-sett .sg.vuota{background:var(--bg3);color:var(--text3);}
+.tel-sett .sg.disp{background:#dcfce7;color:#166534;}
 .tel-sett tr.cop td{background:var(--bg3);font-size:10px;font-weight:700;color:var(--text2);}
 .tel-sett tr.cop td.manca{color:var(--red-text);background:var(--red-bg);}
 /* Richieste dal telefono */
@@ -692,7 +693,19 @@ function fascia(id){
     const r=(SNAP.reparti||{})[REP];
     if(r){const f=(r.fasce||[]).find(x=>x.id===id);if(f)return f;}
   }
-  return FASCE_TUTTE.find(f=>f.id===id)||null;
+  const mia=FASCE_TUTTE.find(f=>f.id===id);
+  if(mia)return mia;
+  // L'id puo' arrivare da un altro reparto: le disponibilita' si
+  // salvano con le fasce del reparto aperto in quel momento. Cerco
+  // anche negli altri, ma solo DOPO il reparto corrente, perche'
+  // gli id si ripetono (cucina usa 0,1,3 come le fasce storiche di sala).
+  const chiavi=Object.keys(REPARTI);
+  for(let i=0;i<chiavi.length;i++){
+    const d=REPARTI[chiavi[i]];
+    const f=(d.fasce||[]).find(x=>x.id===id)||(d.fasceLegacy||[]).find(x=>x.id===id);
+    if(f)return f;
+  }
+  return null;
 }
 
 // La giornata di lavoro non comincia a mezzanotte: un turno che chiude
@@ -724,7 +737,11 @@ function dispCopreServizio(disp,wk,di,servizio){
   if(!disp)return false;
   const scelte=disp.fasce||[];
   if(!scelte.length)return true;// nessuna fascia scelta = tutto il giorno
-  const giorno=fasceDelGiorno(wk,di).filter(f=>!servizio||f.tipo===servizio);
+  const tutte=fasceDelGiorno(wk,di);
+  // Se quel giorno non ha fasce configurate non posso raffinare:
+  // mostro la disponibilita' invece di farla sparire.
+  if(!tutte.length)return true;
+  const giorno=tutte.filter(f=>!servizio||f.tipo===servizio);
   if(!giorno.length)return false;
   if(scelte.some(id=>giorno.some(f=>f.id===id)))return true;
   return scelte.some(id=>{
@@ -981,20 +998,70 @@ async function dbLoad(){
   }catch(e){console.error(e);setSyncStatus('err');return false;}
 }
 // Carica disponibilita, richieste turno e ferie senza bloccare l'avvio.
+// Supabase restituisce al massimo 1000 righe per richiesta, e non
+// avvisa quando taglia: con una tabella che cresce ogni giorno (le
+// disponibilita') le righe oltre la millesima sparivano in silenzio.
+// Qui si legge a pagine finche' non arriva una pagina corta.
+async function leggiTutto(tabella,prepara){
+  const PAG=1000;const out=[];let da=0;
+  for(;;){
+    let q=sb.from(tabella).select('*');
+    if(prepara)q=prepara(q);
+    const {data,error}=await q.range(da,da+PAG-1);
+    if(error)throw error;
+    const righe=data||[];
+    for(let i=0;i<righe.length;i++)out.push(righe[i]);
+    if(righe.length<PAG)break;
+    da+=PAG;
+    if(da>50000)break;// paracadute, non deve girare all'infinito
+  }
+  return out;
+}
+// Finestra di date gia' letta dalla tabella disponibilita'.
+let DISP_DA=null,DISP_A=null;
+const DISP_TENTATI={};
+// Allarga la finestra fino a coprire dal..al, rileggendo l'unione.
+// Chiamarla con un periodo gia' dentro non costa niente.
+async function assicuraDisponibilita(dal,al){
+  if(!dal||!al)return;
+  const da=(DISP_DA&&DISP_DA<dal)?DISP_DA:dal;
+  const a=(DISP_A&&DISP_A>al)?DISP_A:al;
+  if(da===DISP_DA&&a===DISP_A)return;
+  const k=da+'|'+a;
+  if(DISP_TENTATI[k])return;// gia' provato e andato male: non ci riprovo a ogni render
+  DISP_TENTATI[k]=true;
+  try{
+    const righe=await leggiTutto('disponibilita',function(q){
+      return q.gte('data',da).lte('data',a).order('data');
+    });
+    G.disponibilita={};
+    righe.forEach(function(d){G.disponibilita[d.staff_id+'_'+d.data]=d;});
+    DISP_DA=da;DISP_A=a;window._dispCaricate=righe.length;
+  }catch(e){console.log('disponibilita non disponibile:',e.message||e);}
+}
+// Il calendario delle disponibilita' ha cambiato anno: se quell'anno
+// non e' ancora stato letto lo leggo, poi ridisegno.
+async function vaiAnnoDisp(){
+  const anni=[window._dispYear,window._dispExtraYear].filter(function(x){return x;});
+  if(!anni.length)anni.push(annoOggi());
+  const min=Math.min.apply(null,anni),max=Math.max.apply(null,anni);
+  await assicuraDisponibilita(min+'-01-01',max+'-12-31');
+  renderDisponibilita();
+}
 // Ogni tabella e' indipendente: se una manca, le altre funzionano lo stesso.
 async function loadModuliExtra(){
   const anno=new Date().getFullYear();
+  // All'avvio si legge dal mese scorso in poi: le disponibilita' dei
+  // mesi passati non servono per fare i turni, e sono la tabella che
+  // cresce piu' in fretta. Se poi si apre una settimana vecchia o un
+  // mese vecchio del calendario, quel pezzo si legge al momento.
+  const oggiD=new Date();
+  const inizio=dateToStr(new Date(oggiD.getFullYear(),oggiD.getMonth()-1,1));
+  await assicuraDisponibilita(inizio,(anno+1)+'-12-31');
   try{
-    const {data,error}=await sb.from('disponibilita').select('*')
-      .gte('data',anno+'-01-01').lte('data',anno+'-12-31');
-    if(error)throw error;
-    G.disponibilita={};
-    (data||[]).forEach(d=>{G.disponibilita[d.staff_id+'_'+d.data]=d;});
-  }catch(e){console.log('disponibilita non disponibile:',e.message||e);G.disponibilita={};}
-  try{
-    const {data,error}=await sb.from('richieste_turno').select('*').order('created_at',{ascending:false});
-    if(error)throw error;
-    G.richieste=data||[];
+    G.richieste=await leggiTutto('richieste_turno',function(q){
+      return q.order('created_at',{ascending:false});
+    });
   }catch(e){console.log('richieste_turno non disponibile:',e.message||e);G.richieste=[];}
   try{
     const {data,error}=await sb.from('ferie_finestre').select('*').order('data_inizio');
@@ -1002,9 +1069,9 @@ async function loadModuliExtra(){
     G.ferieFinestre=data||[];
   }catch(e){console.log('ferie_finestre non disponibile:',e.message||e);G.ferieFinestre=[];}
   try{
-    const {data,error}=await sb.from('ferie_richieste').select('*').order('created_at',{ascending:false});
-    if(error)throw error;
-    G.ferieRichieste=data||[];
+    G.ferieRichieste=await leggiTutto('ferie_richieste',function(q){
+      return q.order('created_at',{ascending:false});
+    });
   }catch(e){console.log('ferie_richieste non disponibile:',e.message||e);G.ferieRichieste=[];}
   // Aggiorna le viste che dipendono da questi dati, se sono gia' a schermo
   try{
@@ -1208,6 +1275,12 @@ async function dbSaveConfig(k,v){try{const val=typeof v==='string'?v:JSON.string
 function setSyncStatus(s){syncStatus=s;const el=document.getElementById('sync-status');if(el){el.textContent=s==='ok'?'● Sincronizzato':'● Errore';el.className='sync-status '+(s==='ok'?'ok':'err');}}
 function emptyWeek(name){return{id:'w'+Date.now()+Math.random().toString(36).slice(2,6),name:name||'Nuova settimana',published:false,published_rep:{},day_config:['cena','cena','cena','cena','cena','cena','cena'],shift_assign:{},role_assign:{},selected_day:0};}
 function curWeek(){return G.weeks.find(w=>w.id===G.currentWeekId)||G.weeks[0];}
+// Le disponibilita' dei giorni di quella settimana, se non le ho gia'.
+async function dispDellaSettimana(wk){
+  if(!wk)return;
+  const d=getWeekDates(wk);
+  if(d)await assicuraDisponibilita(dateToStr(d[0]),dateToStr(d[6]));
+}
 // La settimana che contiene oggi, se c'e'.
 function settimanaDiOggi(){
   const oggi=new Date();oggi.setHours(12,0,0,0);
@@ -2283,11 +2356,13 @@ function renderDepWeekSelector(){
 async function switchWeekDep(id){
   G.currentWeekId=id;
   await assicuraIstantanea(id);
+  await dispDellaSettimana(curWeek());
   renderTurni();renderDayNav();
 }
 async function switchWeek(id){
   G.currentWeekId=id;
   await assicuraIstantanea(id);
+  await dispDellaSettimana(curWeek());
   await dbSaveConfig('currentWeekId',id);
   const alertEl=document.getElementById('draft-alerts');
   if(alertEl)alertEl.innerHTML='';
@@ -3158,6 +3233,12 @@ function telSettimana(wk){
     '<span class="tel-sett-stato" style="color:'+(pub?'var(--green-text)':'var(--text2)')+';">'+
     (pub?'\u25cf Pubblicata':'\u25cf Bozza')+'</span></div>';
 
+  // chi far vedere: stesso filtro della griglia da PC
+  h+='<div class="tel-sw">'+
+     '<button type="button" class="'+(FILTRO_STAFF==='tutti'?'sel':'')+'" onclick="filtroTel(\'tutti\')">Tutti</button>'+
+     '<button type="button" class="'+(FILTRO_STAFF==='senza'?'sel':'')+'" onclick="filtroTel(\'senza\')">Chi lavora</button>'+
+     '<button type="button" class="'+(FILTRO_STAFF==='extra'?'sel':'')+'" onclick="filtroTel(\'extra\')">Extra</button>'+
+     '</div>';
   h+='<div class="tel-sett"><table><thead><tr><th class="np">Persona</th>';
   giorni.forEach(function(d){
     const doppio=wk.day_config[d.idx]==='pranzo_cena';
@@ -3171,15 +3252,25 @@ function telSettimana(wk){
   });
   h+='<th class="ore">Ore</th></tr></thead><tbody>';
 
+  let nascosti=0;
   const gente=personePerVista(true).filter(function(p){
     const haTurni=function(){
       return giorni.some(function(d){return codiciGiorno(wk,d.idx,p.id).length;});
     };
     // chi e' archiviato resta solo se quella settimana ha ancora turni
     if(p.attivo===false)return haTurni();
+    if(FILTRO_STAFF==='extra'&&!isExtra(p)){nascosti++;return false;}
+    if(FILTRO_STAFF==='senza'&&!haTurni()){nascosti++;return false;}
     if(!isExtra(p))return true;
-    // gli extra solo se quella settimana lavorano
-    return giorni.some(function(d){return codiciGiorno(wk,d.idx,p.id).length;});
+    // gli extra si vedono se quella settimana lavorano, oppure se
+    // hanno dato disponibilita': sono i nomi fra cui scegliere
+    if(haTurni())return true;
+    const libero=giorni.some(function(d){
+      const dt=dataDelGiorno(wk,d.idx);
+      return dt&&getDisp(p.id,dt);
+    });
+    if(libero&&FILTRO_STAFF!=='senza')return true;
+    nascosti++;return false;
   });
   const cols=[];
   giorni.forEach(function(d){
@@ -3198,9 +3289,19 @@ function telSettimana(wk){
       };
       const casella=function(serv,eti){
         const code=getShiftCode(wk,d.idx,p.id,serv||null)||'';
-        return '<div class="cl cella-mod'+(sceltaSu(serv)?' sel':'')+'" data-cella="'+d.idx+'|'+p.id+'|'+serv+'">'+
+        // casella vuota di un extra che ha dato disponibilita': verde,
+        // come nella griglia da PC
+        let libero=false,titolo='';
+        if(!code&&isExtra(p)){
+          const dt=dataDelGiorno(wk,d.idx);
+          const disp=dt?getDisp(p.id,dt):null;
+          if(disp&&dispCopreServizio(disp,wk,d.idx,serv||null)){
+            libero=true;titolo=' title="Disponibile: '+dispTesto(disp).replace(/"/g,'')+'"';
+          }
+        }
+        return '<div class="cl cella-mod'+(sceltaSu(serv)?' sel':'')+'" data-cella="'+d.idx+'|'+p.id+'|'+serv+'"'+titolo+'>'+
           (code?'<span class="sg" style="'+shiftColorStyle(code)+'">'+code+'</span>'
-               :'<span class="sg vuota">'+(eti||'&middot;')+'</span>')+'</div>';
+               :'<span class="sg vuota'+(libero?' disp':'')+'">'+(libero?'\u2713':(eti||'&middot;'))+'</span>')+'</div>';
       };
       if(doppio){
         // giorno con pranzo e cena: una colonna per servizio, affiancate
@@ -3223,11 +3324,14 @@ function telSettimana(wk){
   });
   h+='<td class="ore"></td></tr>';
   h+='</tbody></table></div>';
-  h+='<p class="tel-nota">Tocca una casella per cambiare quel turno. I giorni con pranzo e cena hanno due colonne, una per servizio.</p>';
+  h+='<p class="tel-nota">Tocca una casella per cambiare quel turno. I giorni con pranzo e cena hanno due colonne, una per servizio. '+
+     'Il verde \u2713 \u00e8 un extra che ha dato disponibilit\u00e0 per quel servizio.'+
+     (nascosti?' <b>'+nascosti+'</b> '+(nascosti===1?'persona nascosta':'persone nascoste')+' dal filtro.':'')+'</p>';
   return h;
 }
 
 // --- Richieste: ferie e turni chiesti, in attesa di una risposta ---
+function filtroTel(v){FILTRO_STAFF=v;chiudiPannello();SEL=null;renderMgrTelefono(curWeek());}
 function telRichieste(){
   const mieTurni=(G.richieste||[]).filter(function(r){
     const s=G.allStaff.find(function(x){return x.id===r.staff_id;});
@@ -6308,6 +6412,19 @@ function ferieColleghiDelGiorno(dateStr,escludiId){
 // Non si blocca niente: se una persona sfora, il saldo va in rosso e
 // resta la decisione del manager.
 function annoOggi(){return new Date().getFullYear();}
+// Nei calendari si sceglie fra l'anno in corso e il prossimo: a
+// dicembre le ferie di gennaio si devono poter chiedere e vedere.
+function anniCalendario(){const a=annoOggi();return[a,a+1];}
+function tastiAnno(chiave,anno,dopo){
+  return '<div style="display:flex;gap:5px;margin-bottom:9px;">'+anniCalendario().map(function(a){
+    const s=(a===anno);
+    return '<button onclick="window.'+chiave+'='+a+';'+dopo+'" '+
+      'style="padding:5px 14px;border-radius:var(--radius);border:0.5px solid '+
+      (s?'var(--blue-border)':'var(--border)')+';font-size:12px;cursor:pointer;font-family:inherit;'+
+      'background:'+(s?'var(--blue-bg)':'#fff')+';color:'+(s?'var(--blue-text)':'var(--text2)')+';'+
+      'font-weight:'+(s?'700':'400')+';">'+a+'</button>';
+  }).join('')+'</div>';
+}
 function monteAnno(p,anno){
   const v=((p&&p.ferieMonte)||{})[String(anno)];
   return(v===undefined||v===null||v==='')?null:(Number(v)||0);
@@ -6405,11 +6522,19 @@ function dataLunga(d){
 // Il saldo ferie dell'operatore collegato. Mostra SOLO il proprio:
 // prende la persona da currentDipendente, non da un id passato da
 // fuori, cosi' non c'e' modo di farsi dare quello di un altro.
-function monteFerieMioHtml(){
+function monteFerieMioHtml(annoScelto){
   const p=currentDipendente;
   if(!p)return'';
-  const anno=annoOggi();
-  if(monteAnno(p,anno)===null&&!ferieResiduo(p,anno))return'';
+  const anno=annoScelto||annoOggi();
+  if(monteAnno(p,anno)===null&&!ferieResiduo(p,anno)){
+    // monte non ancora impostato per quell'anno: lo dico, invece di
+    // non mostrare niente e lasciare il dubbio
+    if(anno!==annoOggi())return'<div style="background:var(--bg3);border:0.5px solid var(--border);'+
+      'border-radius:var(--radius);padding:9px 13px;margin-bottom:0.75rem;font-size:11px;color:var(--text2);">'+
+      'Il monte ferie '+anno+' non &egrave; ancora stato impostato: puoi fare la richiesta lo stesso, '+
+      'il conteggio arriver&agrave; quando la direzione lo inserisce.</div>';
+    return'';
+  }
   const disp=ferieDisponibili(p,anno), usate=ferieUsate(p.id,anno), rest=disp-usate;
   const fut=ferieFuture(p.id,anno);
   const col=rest<0?'var(--red-text)':rest===0?'var(--orange-text)':'var(--green-text)';
@@ -6725,10 +6850,12 @@ function buildFerieRichiesteHtml(){
 function buildFerieCalendarioHtml(){
   const today=new Date();
   if(window._ferieMonth===undefined)window._ferieMonth=today.getMonth();
+  if(window._ferieCalYear===undefined)window._ferieCalYear=today.getFullYear();
   const selMonth=window._ferieMonth;
-  const year=today.getFullYear();
+  const year=window._ferieCalYear;
 
-  let html='<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:1rem;">';
+  let html=tastiAnno('_ferieCalYear',year,'renderFerie()');
+  html+='<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:1rem;">';
   for(let m=0;m<12;m++){
     const active=m===selMonth;
     html+=`<button onclick="window._ferieMonth=${m};renderFerie()"
@@ -7149,10 +7276,11 @@ function renderFerieStaff(el){
   if(!window._ferieSelezione)window._ferieSelezione=[];
 
   const selMonth=window._ferieStaffMonth;
-  const year=today.getFullYear();
+  if(window._ferieStaffYear===undefined)window._ferieStaffYear=today.getFullYear();
+  const year=window._ferieStaffYear;
 
   let html=`<p style="font-size:14px;font-weight:500;margin-bottom:0.5rem;">Le mie ferie</p>`;
-  html+=monteFerieMioHtml();
+  html+=monteFerieMioHtml(year);
 
   // Show open windows info
   const finestreAperte=G.ferieFinestre.filter(f=>f.reparto===REP&&f.tipo==='aperta');
@@ -7185,10 +7313,11 @@ function renderFerieStaff(el){
   html+=`<p style="font-size:11px;color:var(--text2);margin-bottom:1rem;">Clicca sui giorni per selezionarli, poi invia la richiesta. I pallini verdi in alto a destra indicano i colleghi del tuo reparto già in ferie.</p>`;
 
   // Month tabs
+  html+=tastiAnno('_ferieStaffYear',year,'renderFerie()');
   html+='<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:1rem;">';
   for(let m=0;m<12;m++){
     const active=m===selMonth;
-    const isPastMonth=m<today.getMonth();
+    const isPastMonth=year===today.getFullYear()&&m<today.getMonth();
     html+=`<button onclick="window._ferieStaffMonth=${m};renderFerie()"
       style="padding:4px 10px;border-radius:var(--radius);border:0.5px solid var(--border);font-size:11px;cursor:pointer;font-family:inherit;background:${active?'var(--blue-bg)':'#fff'};color:${active?'var(--blue-text)':isPastMonth?'var(--text3)':'var(--text2)'};font-weight:${active?'600':'400'};opacity:${isPastMonth?0.5:1};">
       ${MONTHS_IT[m]}</button>`;
@@ -7890,7 +8019,8 @@ function renderDispManager(el){
   const selMonth=window._dispMonth;
   const selYear=window._dispYear;
 
-  let html='<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:1rem;">';
+  let html=tastiAnno('_dispYear',selYear,'vaiAnnoDisp()');
+  html+='<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:1rem;">';
   for(let m=0;m<12;m++){
     const active=m===selMonth;
     html+=`<button onclick="window._dispMonth=${m};renderDisponibilita()"
@@ -7953,17 +8083,19 @@ function renderDispCalendar(el,staffId,canEdit){
   const staff=G.allStaff.find(s=>s.id===staffId);
   const today=new Date();
   if(window._dispExtraMonth===undefined)window._dispExtraMonth=today.getMonth();
+  if(window._dispExtraYear===undefined)window._dispExtraYear=today.getFullYear();
   const selMonth=window._dispExtraMonth;
-  const year=today.getFullYear();
+  const year=window._dispExtraYear;
 
   let html=`<p style="font-size:14px;font-weight:500;margin-bottom:0.5rem;">La mia disponibilità${staff?' — '+staff.name:''}</p>`;
   html+=`<p style="font-size:11px;color:var(--text2);margin-bottom:1rem;">Clicca su un giorno per indicare quando sei disponibile. I giorni verdi sono già segnati.</p>`;
 
   // Month tabs
+  html+=tastiAnno('_dispExtraYear',year,'vaiAnnoDisp()');
   html+='<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:1rem;">';
   for(let m=0;m<12;m++){
     const active=m===selMonth;
-    const isPastMonth=m<today.getMonth();
+    const isPastMonth=year===today.getFullYear()&&m<today.getMonth();
     html+=`<button onclick="window._dispExtraMonth=${m};renderDisponibilita()"
       style="padding:4px 10px;border-radius:var(--radius);border:0.5px solid var(--border);font-size:11px;cursor:pointer;font-family:inherit;
       background:${active?'var(--blue-bg)':'#fff'};color:${active?'var(--blue-text)':isPastMonth?'var(--text3)':'var(--text2)'};font-weight:${active?'600':'400'};opacity:${isPastMonth?0.5:1};">
