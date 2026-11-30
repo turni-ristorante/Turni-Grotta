@@ -466,8 +466,14 @@ td.cambiata::after{content:'';position:absolute;top:2px;right:2px;width:7px;heig
   /* Il menu Azioni si apriva verso sinistra a partire dal tasto: su uno
      schermo stretto finiva fuori dallo schermo. Qui sale dal basso, come
      gli altri pannelli. */
+  /* il pannello della casella diventa un foglio dal basso: cosi' la
+     tastiera non lo copre e si vede sempre quel che si scrive */
+  .pan.pan-foglio{position:fixed;left:10px;right:10px;top:auto!important;
+    bottom:calc(10px + var(--kb,0px) + env(safe-area-inset-bottom,0px));
+    left:10px!important;width:auto;max-height:70vh;overflow:auto;z-index:520;
+    border-radius:16px;box-shadow:0 -10px 34px rgba(40,38,30,.28);}
   .azioni-menu.open{position:fixed;left:10px;right:10px;top:auto;
-    bottom:calc(10px + env(safe-area-inset-bottom,0px));
+    bottom:calc(10px + var(--kb,0px) + env(safe-area-inset-bottom,0px));
     min-width:0;max-height:70vh;overflow:auto;z-index:520;
     border-radius:16px;padding:8px;
     box-shadow:0 -10px 34px rgba(40,38,30,.28);}
@@ -506,7 +512,8 @@ td.cambiata::after{content:'';position:absolute;top:2px;right:2px;width:7px;heig
   body.tel-ric #draft-alerts{display:none;}
   /* Il pannello della casella, sul telefono, sale dal basso */
   body.tel-barra .pan{position:fixed!important;left:0!important;right:0!important;
-    bottom:calc(72px + env(safe-area-inset-bottom,0px))!important;
+    /* sopra la barra, o sopra la tastiera quando e' aperta */
+    bottom:calc(max(72px,var(--kb,0px)) + env(safe-area-inset-bottom,0px))!important;
     top:auto!important;width:auto!important;max-width:none!important;border-radius:16px 16px 0 0;
     max-height:70vh;overflow:auto;box-shadow:0 -10px 30px rgba(32,30,24,.22);}
   /* Dal telefono Pubblica non sta nella barra: si prende per sbaglio.
@@ -3041,7 +3048,13 @@ function aggiornaModoTelefono(){
 // Girando il telefono o passando dall'iPad al computer la vista cambia:
 // senza questo, la pagina resterebbe bloccata nel modo di prima.
 let telRidisegna=null;
+// Aprendo la tastiera il telefono manda un 'resize': cambia l'altezza,
+// non la larghezza. Se ridisegnassimo anche li', il campo in cui si sta
+// scrivendo sparirebbe sotto le dita. Quindi si guarda la larghezza.
+let LARGH_PREC=window.innerWidth;
 window.addEventListener('resize',function(){
+  if(window.innerWidth===LARGH_PREC)return;
+  LARGH_PREC=window.innerWidth;
   clearTimeout(telRidisegna);
   telRidisegna=setTimeout(function(){
     if(typeof aggiornaModoTelefono==='function')aggiornaModoTelefono();
@@ -4393,7 +4406,8 @@ function renderDayContentCorpo(wk){
 // persona, si trascina (con Ctrl si copia) e si riempie di lato come in Excel.
 let SEL=null;        // casella scelta
 let APPUNTI=null;    // {tipo:'turno'|'ruolo', valore, da}
-let PAN_ALTRI=false; // "tutti gli altri turni" aperto
+let PAN_ALTRI=false;
+let PAN_SIGLA='';// quello che si sta scrivendo nel campo sigla // "tutti gli altri turni" aperto
 let tras=null, riemp=null;
 
 function cellaInfo(td){
@@ -4420,9 +4434,17 @@ function ridisegnaVista(){
   if(SEL&&SEL.tipo==='ruolo'){renderDayContent();aggiornaTelGiorno();}
   else renderTurni();
 }
-function chiudiPannello(){const p=document.getElementById('pan-casella');if(p)p.remove();}
+function chiudiPannello(){
+  const p=document.getElementById('pan-casella');
+  if(p){
+    // tolgo il fuoco prima di buttarlo via, cosi' la tastiera scende
+    const i=p.querySelector('input');if(i&&document.activeElement===i)i.blur();
+    p.remove();
+  }
+  PAN_SIGLA='';
+}
 function deseleziona(){const c=SEL;SEL=null;chiudiPannello();if(c){if(c.tipo==='ruolo')renderDayContent();else renderTurni();}}
-function seleziona(info){SEL=info;PAN_ALTRI=false;ridisegnaVista();apriPannelloCasella();}
+function seleziona(info){SEL=info;PAN_ALTRI=false;PAN_SIGLA='';ridisegnaVista();apriPannelloCasella();}
 
 function disegnaAppunti(){
   const v=document.getElementById('appunti-chip');if(v)v.remove();
@@ -4469,7 +4491,9 @@ function apriPannelloCasella(){
        '<button type="button" onclick="incollaCasella()"'+(APPUNTI&&APPUNTI.tipo==='turno'?'':' disabled')+'>'+
        (APPUNTI&&APPUNTI.tipo==='turno'?('Incolla '+APPUNTI.valore):'Incolla')+'</button></div>';
     h+='<div class="eti">Scrivi la sigla</div>';
-    h+='<input class="sig-in" id="pan-sigla" type="text" value="" placeholder="es. C8" autocomplete="off">';
+    h+='<input class="sig-in" id="pan-sigla" type="text" value="" placeholder="es. C8" '+
+       'autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" '+
+       'enterkeyhint="done" oninput="PAN_SIGLA=this.value;">';
     const tutti=turniSceglibili(val).filter(s=>!s.is_off&&!s.is_ferie);
     const codSuoi=((p&&p.canDo)||[]).filter(c=>tutti.some(s=>s.code===c));
     const mostraSuoi=codSuoi.length?codSuoi:tutti.map(s=>s.code);
@@ -4514,7 +4538,13 @@ function apriPannelloCasella(){
     h+='<p class="hint">Trascina la postazione su un\'altra persona per spostarla, con Ctrl la copi. L\'angolo verde la ripete sulle altre fasce.</p>';
   }
   pan.innerHTML=h;
+  if(window.innerWidth<=860)pan.classList.add('pan-foglio');
   document.body.appendChild(pan);
+  if(pan.classList.contains('pan-foglio')){
+    const inp0=document.getElementById('pan-sigla');
+    if(inp0&&PAN_SIGLA)inp0.value=PAN_SIGLA;
+    return;// il foglio sta in basso: niente calcolo di posizione
+  }
   const r=td.getBoundingClientRect();
   const largh=pan.offsetWidth, alt=pan.offsetHeight;
   let x=Math.min(r.left+window.scrollX, window.scrollX+document.documentElement.clientWidth-largh-10);
@@ -4522,7 +4552,14 @@ function apriPannelloCasella(){
   if(y+alt>window.scrollY+document.documentElement.clientHeight-8)
     y=Math.max(window.scrollY+8,r.top+window.scrollY-alt-5);
   pan.style.left=Math.max(8,x)+'px';pan.style.top=y+'px';
-  const inp=document.getElementById('pan-sigla');if(inp)inp.focus();
+  const inp=document.getElementById('pan-sigla');
+  if(inp){
+    if(PAN_SIGLA)inp.value=PAN_SIGLA;// se il pannello si ridisegna, non si perde
+    // Dal telefono il fuoco non lo do io: la tastiera salirebbe da sola
+    // coprendo meta' pannello, e non si riuscirebbe piu' a chiuderla.
+    // Si tocca il campo quando si vuole scrivere.
+    if(window.innerWidth>860)inp.focus();
+  }
 }
 // Crea lo stato MALATTIA nella legenda di QUESTO reparto e lo mette
 // subito nella casella scelta. Senza orari: non conta ore, e per l'app
@@ -4706,7 +4743,25 @@ document.addEventListener('pointercancel',function(){
   document.querySelectorAll('.cella-mod.riempi,.cella-mod.bersaglio').forEach(c=>{
     c.classList.remove('riempi');c.classList.remove('bersaglio');});
 });
-window.addEventListener('resize',function(){if(SEL)apriPannelloCasella();});
+// La tastiera del telefono non si puo' misurare direttamente: si misura
+// quanto si e' ristretta la parte visibile della pagina. Il valore
+// finisce in --kb e i fogli dal basso ci si appoggiano sopra.
+function aggiornaTastiera(){
+  const vv=window.visualViewport;
+  const h=vv?Math.max(0,Math.round(window.innerHeight-vv.height-vv.offsetTop)):0;
+  document.documentElement.style.setProperty('--kb',h+'px');
+}
+if(window.visualViewport){
+  window.visualViewport.addEventListener('resize',aggiornaTastiera);
+  window.visualViewport.addEventListener('scroll',aggiornaTastiera);
+}
+let LARGH_PAN=window.innerWidth;
+window.addEventListener('resize',function(){
+  // stessa ragione: la tastiera non deve far ricostruire il pannello
+  if(window.innerWidth===LARGH_PAN)return;
+  LARGH_PAN=window.innerWidth;
+  if(SEL)apriPannelloCasella();
+});
 
 // ===== COPERTURA DEL GIORNO =====
 // Il fabbisogno e' per giornata, non per servizio: nei giorni con pranzo
