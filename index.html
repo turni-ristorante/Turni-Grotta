@@ -1282,12 +1282,17 @@ let SNAP=null;// istantanea in uso MENTRE si disegna una settimana chiusa
 function settimanaChiusa(wk){return !!(wk&&wk.chiusa_il);}
 // Dentro una settimana chiusa valgono i nomi e le postazioni congelati:
 // cosi' chi e' stato tolto dallo staff resta visibile dov'era.
-function personePerVista(){
+// Senza argomenti NON torna chi e' stato archiviato: le liste che si
+// compilano (telefono, cambio turno, monte ferie) devono vedere solo
+// chi c'e' adesso. Chi legge la storia (griglia, fasce, CSV) chiede
+// personePerVista(true), e si tiene il filtro "solo se ha turni".
+function personePerVista(conArchiviati){
   if(SNAP)return(SNAP.persone||[]).filter(p=>(p.reparto||REP_DEFAULT)===REP);
-  const propri=G.allStaff.filter(s=>repOf(s)===REP);
+  const inForza=function(s){return conArchiviati||s.attivo!==false;};
+  const propri=G.allStaff.filter(s=>repOf(s)===REP&&inForza(s));
   if(!repDef().conOspiti)return propri;
   const ids=new Set(ospitiManagement());
-  return propri.concat(G.allStaff.filter(s=>repOf(s)!==REP&&ids.has(s.id)));
+  return propri.concat(G.allStaff.filter(s=>repOf(s)!==REP&&ids.has(s.id)&&inForza(s)));
 }
 function staffPerVista(){return SNAP?personePerVista():G.staff;}
 function ruoliPerVista(){
@@ -1453,7 +1458,7 @@ function oraDaMinuti(m){
 function presenzeDelGiorno(wk,di){
   const righe=[];let min=Infinity,max=-Infinity;
   const tipo=(wk.day_config||[])[di];
-  personePerVista().forEach(p=>conReparto(isOspite(p)?repOf(p):null,()=>{
+  personePerVista(true).forEach(p=>conReparto(isOspite(p)?repOf(p):null,()=>{
     const codici=tipo==='pranzo_cena'
       ?[getShiftCode(wk,di,p.id,'pranzo'),getShiftCode(wk,di,p.id,'cena')]
       :[getShiftCode(wk,di,p.id,null)];
@@ -1709,6 +1714,7 @@ function renderApp(){
               <button id="azioni-pub" onclick="chiudiAzioni();pubblicaSettimanaAttiva();"></button>
               <hr>
               <button onclick="chiudiAzioni();exportPDF();">&#128196; Esporta PDF</button>
+              <button onclick="chiudiAzioni();apriEsportaCsv();">&#128202; Esporta turni (CSV)</button>
               <button onclick="chiudiAzioni();openCompare();">&#128065; Confronta settimane</button>
               ${repDef().senzaGiornaliero?'':`<button onclick="chiudiAzioni();apriFab();">&#128203; Fabbisogno</button>`}
               ${repDef().senzaGiornaliero?'':`<button onclick="chiudiAzioni();generaBozza();">&#10022; Genera bozza automatica</button>`}
@@ -2865,7 +2871,7 @@ function renderVistaTelefono(wk){
     }).join('')+'</div>';
   const ds=wk.selected_day;
   const dentro=[],fuoriServizio=[];
-  personePerVista().forEach(function(q){
+  personePerVista(true).forEach(function(q){
     conReparto(isOspite(q)?repOf(q):null,function(){
       const cs=codiciGiorno(wk,ds,q.id);
       if(!cs.length)return;
@@ -2905,7 +2911,7 @@ function renderFasceTelefono(wk){
   const fasce=fasceDelGiorno(wk,di);
   let h='';
   fasce.forEach(function(f){
-    const gente=personePerVista().filter(q=>personInFascia(wk,di,q.id,f,tipo));
+    const gente=personePerVista(true).filter(q=>personInFascia(wk,di,q.id,f,tipo));
     h+='<div class="tel-fascia"><div class="tel-fascia-t">'+
        '<span class="tel-fascia-o">'+String(f.orario||'').replace('/',' &ndash; ')+'</span>'+
        '<span class="tel-fascia-l">'+f.label+'</span>'+
@@ -3165,7 +3171,12 @@ function telSettimana(wk){
   });
   h+='<th class="ore">Ore</th></tr></thead><tbody>';
 
-  const gente=personePerVista().filter(function(p){
+  const gente=personePerVista(true).filter(function(p){
+    const haTurni=function(){
+      return giorni.some(function(d){return codiciGiorno(wk,d.idx,p.id).length;});
+    };
+    // chi e' archiviato resta solo se quella settimana ha ancora turni
+    if(p.attivo===false)return haTurni();
     if(!isExtra(p))return true;
     // gli extra solo se quella settimana lavorano
     return giorni.some(function(d){return codiciGiorno(wk,d.idx,p.id).length;});
@@ -3178,7 +3189,8 @@ function telSettimana(wk){
   });
   gente.forEach(function(p){
     const o=oreSettimanali(wk,p,cols);
-    h+='<tr><td class="np">'+p.name+(isExtra(p)?'<em>extra</em>':'')+'</td>';
+    h+='<tr><td class="np">'+p.name+(isExtra(p)?'<em>extra</em>':'')+
+       (p.attivo===false?'<em>arch.</em>':'')+'</td>';
     giorni.forEach(function(d){
       const doppio=wk.day_config[d.idx]==='pranzo_cena';
       const sceltaSu=function(serv){
@@ -3351,7 +3363,7 @@ function telPostazioni(wk,di){
   if(!fasce.length)return'<p class="tel-nota">Nessuna fascia per questo giorno.</p>';
   let h='';
   fasce.forEach(function(f){
-    const gente=personePerVista().filter(function(q){return personInFascia(wk,di,q.id,f,tipo);});
+    const gente=personePerVista(true).filter(function(q){return personInFascia(wk,di,q.id,f,tipo);});
     h+='<div class="tel-fascia"><div class="tel-fascia-t">'+
        '<span class="tel-fascia-o">'+String(f.orario||'').replace('/',' &ndash; ')+'</span>'+
        '<span class="tel-fascia-l">'+f.label+'</span>'+
@@ -3983,7 +3995,7 @@ function renderTurniCorpo(wk,wrap){
   h+='</tr></thead><tbody>';
   // Use allStaff (includes inactive) to show historical shifts correctly
   const chiusa=settimanaChiusa(wk);
-  const staffPerTurni=personePerVista();
+  const staffPerTurni=personePerVista(true);
   // La riga di un ospite si disegna leggendo la legenda del suo
   // reparto, altrimenti la sigla non verrebbe riconosciuta.
   window._nascostiDalFiltro=0;
@@ -8086,6 +8098,192 @@ function stopPresence(){
 }
 
 // ===== EXPORT PDF =====
+// ===== ESPORTA I TURNI IN CSV =====
+// Una riga per persona, giorno e servizio. Le settimane chiuse si
+// leggono dalla loro copia congelata, cosi' gli orari sono quelli di
+// allora e non quelli di oggi.
+function dataIta(d){
+  return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();
+}
+function oreVirgola(o){return (Math.round(o*100)/100).toString().replace('.',',');}
+function campoCsv(v){
+  const t=String(v==null?'':v);
+  return /[";\n]/.test(t)?('"'+t.replace(/"/g,'""')+'"'):t;
+}
+function righeCsvTurni(dal,al,tuttiRep){
+  const righe=[];
+  const reparti=tuttiRep?repartiVisibili():[REP];
+  const d1=new Date(dal+'T00:00:00'), d2=new Date(al+'T23:59:59');
+  let lette=0, incomplete=0, primaData=null;
+  (G.weeks||[]).slice().sort(function(a,b){
+    return String(a.startDate||'')<String(b.startDate||'')?-1:1;
+  }).forEach(function(w){
+    if(!w.startDate)return;
+    const date=getWeekDates(w);if(!date)return;
+    if(date[6]<d1||date[0]>d2)return;
+    lette++;
+    if(!primaData||date[0]<primaData)primaData=date[0];
+    let qualcosa=false;
+    conIstantanea(w,function(){
+      reparti.forEach(function(rep){
+        const prec=REP;
+        applicaRepartoTemporaneo(rep);
+        try{
+          personePerVista(true).forEach(function(p){
+            DAY_NAMES.forEach(function(nomeG,di){
+              const tipo=(w.day_config||[])[di];
+              if(tipo==='chiuso')return;
+              const g=date[di];
+              if(g<d1||g>d2)return;
+              const aggiungi=function(code,servizio){
+                if(!code)return;
+                qualcosa=true;
+                const sh=getShift(code);
+                const stato=!sh?'sconosciuto'
+                  :sh.is_ferie?'ferie'
+                  :sh.is_off?'riposo'
+                  :isStato(sh)?code.toLowerCase()
+                  :'turno';
+                const ore=(sh&&!isStato(sh))?oreTurno(sh):0;
+                righe.push([
+                  dataIta(g), nomeG, repDef(rep).label, p.name,
+                  (isExtra(p)?'extra':'staff'),
+                  servizio, code, stato,
+                  (sh&&sh.s1?sh.s1:''),(sh&&sh.e1?sh.e1:''),
+                  (sh&&sh.s2?sh.s2:''),(sh&&sh.e2?sh.e2:''),
+                  (sh&&sh.pausa?sh.pausa:''),
+                  oreVirgola(ore), w.name
+                ]);
+              };
+              if(tipo==='pranzo_cena'){
+                const cp=getShiftCode(w,di,p.id,'pranzo')||'';
+                const cc=getShiftCode(w,di,p.id,'cena')||'';
+                // lo spezzato e' lo stesso codice nelle due colonne: una
+                // riga sola, altrimenti sommando le ore conterebbe doppio
+                if(cp&&cp===cc)aggiungi(cp,'pranzo e cena');
+                else{aggiungi(cp,'pranzo');aggiungi(cc,'cena');}
+              }else{
+                aggiungi(getShiftCode(w,di,p.id,null)||'','');
+              }
+            });
+          });
+        }finally{applicaRepartoTemporaneo(prec);}
+      });
+    });
+    if(!qualcosa)incomplete++;
+  });
+  righe.sort(function(a,b){
+    const da=a[0].split('/').reverse().join(''), db=b[0].split('/').reverse().join('');
+    return da===db?(a[3]<b[3]?-1:1):(da<db?-1:1);
+  });
+  return{righe:righe,lette:lette,incomplete:incomplete,prima:primaData};
+}
+// Cambia reparto senza toccare la schermata: serve solo per leggere.
+function applicaRepartoTemporaneo(rep){
+  if(rep===REP)return;
+  REP=rep;applyReparto();
+}
+function csvTurni(dal,al,tuttiRep){
+  const r=righeCsvTurni(dal,al,tuttiRep);
+  const testa=['Data','Giorno','Reparto','Persona','Tipo','Servizio','Turno','Stato',
+    'Inizio 1','Fine 1','Inizio 2','Fine 2','Pausa','Ore','Settimana'];
+  const corpo=[testa].concat(r.righe).map(function(riga){
+    return riga.map(campoCsv).join(';');
+  }).join('\r\n');
+  return{testo:'\ufeff'+corpo,info:r};
+}
+function chiudiEsportaCsv(){const p=document.getElementById('pan-csv');if(p)p.remove();}
+function apriEsportaCsv(){
+  chiudiEsportaCsv();
+  const wk=curWeek();
+  const date=wk?getWeekDates(wk):null;
+  const oggi=new Date();
+  const dal=date?dateToStr(date[0]):dateToStr(new Date(oggi.getFullYear(),oggi.getMonth(),1));
+  const al=date?dateToStr(date[6]):dateToStr(oggi);
+  const pan=document.createElement('div');pan.className='pan';pan.id='pan-csv';
+  pan.innerHTML='<h4>Esporta i turni in CSV</h4>'+
+    '<div class="sub">Una riga per persona, giorno e servizio. Si apre con Excel.</div>'+
+    '<div class="riga-az" style="flex-wrap:wrap;gap:6px;">'+
+      '<label style="font-size:12px;color:var(--text2);">Dal <input type="date" id="csv-dal" value="'+dal+'" style="font-family:inherit;font-size:12px;padding:5px 7px;border-radius:var(--radius);border:0.5px solid var(--border2);"></label>'+
+      '<label style="font-size:12px;color:var(--text2);">al <input type="date" id="csv-al" value="'+al+'" style="font-family:inherit;font-size:12px;padding:5px 7px;border-radius:var(--radius);border:0.5px solid var(--border2);"></label>'+
+    '</div>'+
+    '<div class="riga-az" style="flex-wrap:wrap;gap:6px;">'+
+      '<button type="button" onclick="csvPeriodo(\'settimana\')">Questa settimana</button>'+
+      '<button type="button" onclick="csvPeriodo(\'mese\')">Questo mese</button>'+
+      '<button type="button" onclick="csvPeriodo(\'scorso\')">Mese scorso</button>'+
+    '</div>'+
+    (repartiVisibili().length>1
+      ?'<label style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text2);margin-top:6px;cursor:pointer;">'+
+       '<input type="checkbox" id="csv-tutti" style="width:15px;height:15px;"> tutti i reparti</label>':'')+
+    '<div id="csv-esito" style="font-size:11px;color:var(--text3);margin-top:8px;"></div>'+
+    '<div class="riga-az" style="margin-top:8px;">'+
+      '<button type="button" onclick="chiudiEsportaCsv()">Annulla</button>'+
+      '<button type="button" class="btn primary" style="font-weight:600;" onclick="scaricaCsvTurni()">Scarica</button>'+
+    '</div>';
+  document.body.appendChild(pan);
+  if(telManager()){
+    // sul telefono il pannello sale dal basso come gli altri
+  }else{
+    pan.style.position='fixed';pan.style.left='50%';pan.style.top='50%';
+    pan.style.transform='translate(-50%,-50%)';pan.style.maxWidth='360px';
+  }
+}
+function csvPeriodo(quale){
+  const oggi=new Date();
+  let a,b;
+  if(quale==='settimana'){
+    const wk=curWeek(),d=wk?getWeekDates(wk):null;
+    if(!d)return;
+    a=d[0];b=d[6];
+  }else if(quale==='mese'){
+    a=new Date(oggi.getFullYear(),oggi.getMonth(),1);
+    b=new Date(oggi.getFullYear(),oggi.getMonth()+1,0);
+  }else{
+    a=new Date(oggi.getFullYear(),oggi.getMonth()-1,1);
+    b=new Date(oggi.getFullYear(),oggi.getMonth(),0);
+  }
+  document.getElementById('csv-dal').value=dateToStr(a);
+  document.getElementById('csv-al').value=dateToStr(b);
+}
+async function scaricaCsvTurni(){
+  const dal=document.getElementById('csv-dal').value;
+  const al=document.getElementById('csv-al').value;
+  const tutti=!!(document.getElementById('csv-tutti')||{}).checked;
+  const esito=document.getElementById('csv-esito');
+  if(!dal||!al||dal>al){if(esito)esito.innerHTML='<span style="color:var(--red-text);">Le date non vanno bene.</span>';return;}
+  if(esito)esito.textContent='Leggo le settimane...';
+  // le settimane chiuse hanno una copia congelata: va caricata prima
+  const d1=new Date(dal+'T00:00:00'), d2=new Date(al+'T23:59:59');
+  const chiuse=(G.weeks||[]).filter(function(w){
+    if(!w.startDate||!settimanaChiusa(w))return false;
+    const d=getWeekDates(w);return d&&!(d[6]<d1||d[0]>d2);
+  });
+  for(const w of chiuse){await assicuraIstantanea(w.id);}
+  const out=csvTurni(dal,al,tutti);
+  const n=out.info.righe.length;
+  if(!n){if(esito)esito.innerHTML='<span style="color:var(--orange-text);">In quel periodo non c\'&egrave; nessun turno.</span>';return;}
+  const nome='Turni '+(tutti?'tutti i reparti':repLabel())+' '+dal+' '+al+'.csv';
+  let scaricato=false;
+  try{
+    const blob=new Blob([out.testo],{type:'text/csv;charset=utf-8;'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download=nome;
+    document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},2000);
+    scaricato=true;
+  }catch(e){scaricato=false;}
+  if(esito){
+    esito.innerHTML=(scaricato?'\u2713 ':'')+n+' righe da '+out.info.lette+' settiman'+(out.info.lette===1?'a':'e')+
+      (out.info.incomplete?(' \u00b7 '+out.info.incomplete+' senza turni'):'')+
+      (scaricato?'':' \u2014 scaricamento non riuscito: copia il testo qui sotto');
+    if(!scaricato){
+      const t=document.createElement('textarea');
+      t.value=out.testo;t.style.cssText='width:100%;height:120px;margin-top:6px;font-size:11px;';
+      esito.appendChild(t);t.select();
+    }
+  }
+}
+
 function exportPDF(){
   const wk=curWeek();if(!wk)return;
   if(!confirm('Esportare i turni e il giornaliero di '+repLabel()+' per la settimana "'+wk.name+'" in PDF?'))return;
