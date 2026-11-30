@@ -297,6 +297,57 @@ td.shift-cell-ro{padding:4px 8px;font-size:11px;font-weight:500;}
 .tel-cambio .tt{flex-grow:1;min-width:0;}
 .tel-cambio .t1{display:block;font-size:14px;font-weight:600;}
 .tel-cambio .t2{display:block;font-size:11px;color:var(--text3);margin-top:1px;}
+.tel-voce{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:10px 12px;
+  background:none;border:0;border-bottom:0.5px solid var(--border);font-family:inherit;text-align:left;cursor:pointer;}
+.tel-voce:last-child{border-bottom:none;}
+.tel-voce .tt{flex-grow:1;min-width:0;}
+.tel-voce .t1{display:block;font-size:14px;font-weight:500;color:var(--text);}
+.tel-voce .t2{display:block;font-size:11px;color:var(--text3);margin-top:1px;}
+.tel-voce .fr{color:var(--text3);font-size:15px;}
+/* Settimana dal telefono */
+.tel-sett-top{display:flex;align-items:baseline;gap:8px;margin-bottom:8px;}
+.tel-sett-nome{font-size:15px;font-weight:600;}
+.tel-sett-stato{font-size:11px;font-weight:600;margin-left:auto;}
+.tel-sett{background:#fff;border:0.5px solid var(--border);border-radius:var(--radius);overflow:hidden;}
+.tel-sett table{width:100%;border-collapse:collapse;table-layout:fixed;}
+.tel-sett th{font-size:10px;font-weight:700;color:var(--text2);padding:5px 1px;background:var(--bg3);
+  border-bottom:0.5px solid var(--border);}
+.tel-sett th em{display:block;font-style:normal;font-size:9px;color:var(--text3);}
+.tel-sett th.dop{background:#fff8dd;}
+.tel-sett th.dop em{font-size:8px;letter-spacing:.02em;}
+.tel-sett th.np,.tel-sett td.np{width:68px;text-align:left;padding-left:7px;}
+.tel-sett td.np{font-size:11px;font-weight:500;}
+.tel-sett td.np em{display:block;font-style:normal;font-size:9px;color:var(--text3);}
+.tel-sett th.ore,.tel-sett td.ore{width:30px;text-align:right;padding-right:6px;font-size:10px;
+  font-weight:700;font-variant-numeric:tabular-nums;}
+.tel-sett td.ore.poche{color:var(--orange-text);}
+.tel-sett td{padding:3px 1px;text-align:center;border-bottom:0.5px solid var(--border);position:relative;}
+.tel-sett td.dop{background:#fffdf3;}
+.tel-sett .cl{cursor:pointer;border-radius:4px;}
+.tel-sett .cl.sel{outline:2px solid var(--blue-text);outline-offset:1px;}
+.tel-sett .sg{display:block;font-size:9px;font-weight:700;border-radius:4px;padding:5px 0;line-height:1;}
+.tel-sett .sg.vuota{background:var(--bg3);color:var(--text3);}
+.tel-sett tr.cop td{background:var(--bg3);font-size:10px;font-weight:700;color:var(--text2);}
+.tel-sett tr.cop td.manca{color:var(--red-text);background:var(--red-bg);}
+/* Richieste dal telefono */
+.tel-rich{background:#fff;border:0.5px solid var(--border);border-radius:var(--radius);padding:11px 13px;margin-bottom:9px;}
+.tel-rich-t{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+.tel-rich-t .eti{font-size:9px;font-weight:700;letter-spacing:.06em;padding:3px 8px;border-radius:20px;}
+.tel-rich-t .eti.fe{background:var(--yellow-bg);color:var(--yellow-text);}
+.tel-rich-t .eti.tu{background:var(--blue-bg);color:var(--blue-text);}
+.tel-rich-t .quando{margin-left:auto;font-size:10px;color:var(--text3);}
+.tel-rich-n{font-size:15px;font-weight:600;}
+.tel-rich-q{font-size:13px;margin-top:2px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+.tel-rich-q .sg{font-size:11px;font-weight:700;padding:3px 9px;border-radius:5px;}
+.tel-rich-d{background:var(--bg3);border-radius:8px;padding:8px 10px;margin:9px 0;display:flex;flex-direction:column;gap:4px;}
+.tel-rich-d div{display:flex;align-items:center;gap:8px;font-size:12px;}
+.tel-rich-d span{flex-grow:1;color:var(--text2);}
+.tel-rich-nota{font-size:11px;color:var(--text2);background:var(--bg3);border-radius:6px;padding:6px 8px;margin-bottom:9px;}
+.tel-rich-b{display:flex;gap:7px;}
+.tel-rich-b button{flex:1;min-height:46px;border-radius:9px;font-family:inherit;font-size:13px;cursor:pointer;}
+.tel-rich-b .no{border:0.5px solid var(--border2);background:#fff;color:var(--text);}
+.tel-rich-b .forse{border:0.5px solid var(--orange-border);background:var(--orange-bg);color:var(--orange-text);}
+.tel-rich-b .si{flex:1.3;border:0.5px solid var(--green-text);background:var(--green-text);color:#fff;font-weight:600;}
 .cam-passo{font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--text2);margin:10px 0 5px;}
 .cam-riga{display:flex;align-items:center;gap:9px;padding:9px 11px;border:0.5px solid var(--border);
   border-radius:8px;margin-bottom:5px;cursor:pointer;background:#fff;}
@@ -447,6 +498,11 @@ td.cambiata::after{content:'';position:absolute;top:2px;right:2px;width:7px;heig
   body.tel-mgr .main-with-sidebar{display:none;}
   body.tel-mgr #riga-filtri{display:none;}
   body.tel-mgr #main-nav{display:none;}
+  /* Le Richieste non parlano della settimana: via legenda e fascette */
+  body.tel-ric .color-legend,
+  body.tel-ric #avviso-copia,
+  body.tel-ric #draft-panel,
+  body.tel-ric #draft-alerts{display:none;}
   /* Il pannello della casella, sul telefono, sale dal basso */
   body.tel-barra .pan{position:fixed!important;left:0!important;right:0!important;
     bottom:calc(72px + env(safe-area-inset-bottom,0px))!important;
@@ -2879,7 +2935,9 @@ function renderFasceTelefono(wk){
 // Dal telefono il manager non compila: guarda la giornata e aggiusta.
 // Quindi al posto della griglia, che su 390px non si legge, una vista
 // per giorno; la griglia resta a un tocco di distanza, su "Altro".
-let VISTA_TEL='giorno';   // giorno | settimana | dafare | altro
+let VISTA_TEL='giorno';   // giorno | settimana | richieste | altro
+let TEL_PERSONA=null;     // nella Settimana: la persona aperta
+let TEL_MONTE=false;      // nelle Richieste: monte ferie aperto
 let telMgrWk=null;        // la settimana che la vista sta gia' mostrando
 let TEL_MODO='turni';     // dentro Giorno: turni | postazioni
 
@@ -2889,10 +2947,14 @@ function aggiornaModoTelefono(){
   const tel=telManager();
   document.body.classList.toggle('tel-barra',tel);
   document.documentElement.classList.toggle('tel-shell',tel);
-  const inGiorno=tel&&VISTA_TEL==='giorno'&&currentTab==='turni';
-  document.body.classList.toggle('tel-mgr',inGiorno);
+  // Giorno, Settimana e Richieste sono tre viste fatte per il telefono e
+  // stanno tutte nello stesso riquadro: la pagina da computer, con il suo
+  // menu, torna solo su "Altro".
+  const inVista=tel&&currentTab==='turni'&&VISTA_TEL!=='griglia';
+  document.body.classList.toggle('tel-mgr',inVista);
+  document.body.classList.toggle('tel-ric',inVista&&VISTA_TEL==='richieste');
   renderBarraTel();
-  if(inGiorno)renderMgrTelefono(curWeek());
+  if(inVista)renderMgrTelefono(curWeek());
 }
 
 // Girando il telefono o passando dall'iPad al computer la vista cambia:
@@ -2906,11 +2968,13 @@ window.addEventListener('resize',function(){
 });
 function vaiVistaTel(v){
   VISTA_TEL=v;
-  chiudiPannello();
-  if(v==='giorno'||v==='settimana'){if(currentTab!=='turni')goTab('turni');}
-  else if(v==='dafare'){if(currentTab!=='richieste')goTab('richieste');}
+  chiudiPannello();chiudiCambio();chiudiSost();
+  TEL_PERSONA=null;
+  // tutte le viste del telefono vivono nella sezione dei turni: anche
+  // l'elenco Altro, altrimenti tornando indietro resta la pagina di prima
+  if(currentTab!=='turni')goTab('turni');
   aggiornaModoTelefono();
-  if(v==='giorno')portaSu();
+  portaSu();
 }
 
 // Con la barra in basso chi scorre e' il body, non la finestra.
@@ -2925,10 +2989,10 @@ function renderBarraTel(){
   if(!b){b=document.createElement('div');b.id='barra-tel';document.body.appendChild(b);}
   const n=contaRichiestePendenti();
   const voci=[['giorno','\u{1F4C5}','Giorno'],['settimana','\u{1F5D3}','Settimana'],
-              ['dafare','\u2714','Richieste'],['altro','\u2699','Altro']];
+              ['richieste','\u2714','Richieste'],['altro','\u2699','Altro']];
   b.innerHTML=voci.map(function(v){
-    const sel=VISTA_TEL===v[0]?' sel':'';
-    const dot=(v[0]==='dafare'&&n)?'<span class="nav-dot">'+n+'</span>':'';
+    const sel=(VISTA_TEL===v[0]||(v[0]==='altro'&&VISTA_TEL==='griglia'))?' sel':'';
+    const dot=(v[0]==='richieste'&&n)?'<span class="nav-dot">'+n+'</span>':'';
     return '<button type="button" class="'+sel.trim()+'" onclick="vaiVistaTel(\''+v[0]+'\')">'+
            '<span class="ico">'+v[1]+'</span><span>'+v[2]+'</span>'+dot+'</button>';
   }).join('');
@@ -2944,7 +3008,10 @@ function inizioTurno(code){
 function renderMgrTelefono(wk){
   const box=document.getElementById('mgr-telefono');
   if(!box)return;
+  if(VISTA_TEL==='altro'){box.innerHTML=telAltro();return;}
+  if(VISTA_TEL==='richieste'){box.innerHTML=telRichieste();return;}
   if(!wk){box.innerHTML='<p class="tel-nota">Nessuna settimana aperta.</p>';return;}
+  if(VISTA_TEL==='settimana'){box.innerHTML=telSettimana(wk);return;}
   const giorni=giorniAperti(wk);
   const oggi=indiceOggi(wk);
   // Aprendo (o cambiando settimana) si parte da oggi, non dal lunedi'.
@@ -3042,6 +3109,239 @@ function telTurni(wk,di){
 function telApriCopertura(di){
   const el=document.querySelector('#mgr-telefono .tel-cop');
   if(el)apriCopertura(di,el);
+}
+
+// --- Altro: l'elenco di tutto il resto ---
+// Le stesse voci del menu del computer, in righe grandi da toccare.
+function telAltro(){
+  let h='<div class="tel-sett-top"><span class="tel-sett-nome">Altro</span></div>';
+  h+='<div class="tel-lista" style="margin-bottom:12px;">'+
+     '<button type="button" class="tel-voce" onclick="vaiVistaTel(\'griglia\')">'+
+     '<span class="tt"><span class="t1">Griglia completa</span>'+
+     '<span class="t2">la settimana come da computer, pranzo e cena, trascinamento</span></span>'+
+     '<span class="fr">\u203A</span></button></div>';
+  navGruppi().forEach(function(g){
+    const voci=g.items.filter(function(it){return Array.isArray(it);});
+    if(!voci.length)return;
+    h+='<div class="tel-occhiello">'+g.label+'</div><div class="tel-lista" style="margin-bottom:12px;">';
+    voci.forEach(function(it){
+      if(it[0]==='turni')return;// la griglia sta gia' in cima
+      const n=it[2];
+      h+='<button type="button" class="tel-voce" onclick="apriDaAltro(\''+it[0]+'\')">'+
+         '<span class="tt"><span class="t1">'+it[1]+'</span></span>'+
+         (n?'<span class="nav-dot">'+n+'</span>':'')+
+         '<span class="fr">\u203A</span></button>';
+    });
+    h+='</div>';
+  });
+  h+='<p class="tel-nota">Da qui si torna con i tasti in basso.</p>';
+  return h;
+}
+function apriDaAltro(id){
+  chiudiPannello();
+  goTab(id);          // la pagina normale, col suo menu in alto
+  portaSu();
+}
+
+// --- Settimana: si legge, e toccando una casella si aggiusta ---
+function telSettimana(wk){
+  const giorni=giorniAperti(wk);
+  const pub=isPublished(wk,REP);
+  let h='<div class="tel-sett-top">'+
+    '<span class="tel-sett-nome">'+wk.name+'</span>'+
+    '<span class="tel-sett-stato" style="color:'+(pub?'var(--green-text)':'var(--text2)')+';">'+
+    (pub?'\u25cf Pubblicata':'\u25cf Bozza')+'</span></div>';
+
+  h+='<div class="tel-sett"><table><thead><tr><th class="np">Persona</th>';
+  giorni.forEach(function(d){
+    const doppio=wk.day_config[d.idx]==='pranzo_cena';
+    if(doppio){
+      h+='<th class="dop" colspan="2">'+GIORNI_BREVI[d.idx].charAt(0).toUpperCase()+' '+
+         String(numeroGiorno(wk,d.idx)).trim()+'<em>pranzo &middot; cena</em></th>';
+    }else{
+      h+='<th>'+GIORNI_BREVI[d.idx].charAt(0).toUpperCase()+
+         '<em>'+String(numeroGiorno(wk,d.idx)).trim()+'</em></th>';
+    }
+  });
+  h+='<th class="ore">Ore</th></tr></thead><tbody>';
+
+  const gente=personePerVista().filter(function(p){
+    if(!isExtra(p))return true;
+    // gli extra solo se quella settimana lavorano
+    return giorni.some(function(d){return codiciGiorno(wk,d.idx,p.id).length;});
+  });
+  const cols=[];
+  giorni.forEach(function(d){
+    if(wk.day_config[d.idx]==='pranzo_cena'){
+      cols.push({idx:d.idx,servizio:'pranzo'});cols.push({idx:d.idx,servizio:'cena'});
+    } else cols.push({idx:d.idx,servizio:null});
+  });
+  gente.forEach(function(p){
+    const o=oreSettimanali(wk,p,cols);
+    h+='<tr><td class="np">'+p.name+(isExtra(p)?'<em>extra</em>':'')+'</td>';
+    giorni.forEach(function(d){
+      const doppio=wk.day_config[d.idx]==='pranzo_cena';
+      const sceltaSu=function(serv){
+        return SEL&&SEL.tipo==='turno'&&SEL.di===d.idx&&SEL.pid===p.id&&(SEL.serv||'')===serv;
+      };
+      const casella=function(serv,eti){
+        const code=getShiftCode(wk,d.idx,p.id,serv||null)||'';
+        return '<div class="cl cella-mod'+(sceltaSu(serv)?' sel':'')+'" data-cella="'+d.idx+'|'+p.id+'|'+serv+'">'+
+          (code?'<span class="sg" style="'+shiftColorStyle(code)+'">'+code+'</span>'
+               :'<span class="sg vuota">'+(eti||'&middot;')+'</span>')+'</div>';
+      };
+      if(doppio){
+        // giorno con pranzo e cena: una colonna per servizio, affiancate
+        h+='<td class="dop">'+casella('pranzo','P')+'</td>'+
+           '<td class="dop">'+casella('cena','C')+'</td>';
+      }else{
+        h+='<td>'+casella('','')+'</td>';
+      }
+    });
+    h+='<td class="ore">'+(o.ore?oreSettimanaliTesto(o):'&mdash;')+'</td></tr>';
+  });
+
+  // riga della copertura
+  h+='<tr class="cop"><td class="np">In servizio</td>';
+  giorni.forEach(function(d){
+    const r=coperturaGiorno(wk,d.idx);
+    const manca=r.serve&&(r.mancanti.length||r.n<r.serve);
+    const sp=(wk.day_config[d.idx]==='pranzo_cena')?' colspan="2"':'';
+    h+='<td'+sp+' class="'+(manca?'manca':'')+'">'+(r.serve?(r.n+'/'+r.serve):r.n)+'</td>';
+  });
+  h+='<td class="ore"></td></tr>';
+  h+='</tbody></table></div>';
+  h+='<p class="tel-nota">Tocca una casella per cambiare quel turno. I giorni con pranzo e cena hanno due colonne, una per servizio.</p>';
+  return h;
+}
+
+// --- Richieste: ferie e turni chiesti, in attesa di una risposta ---
+function telRichieste(){
+  const mieTurni=(G.richieste||[]).filter(function(r){
+    const s=G.allStaff.find(function(x){return x.id===r.staff_id;});
+    return s&&repOf(s)===REP;
+  });
+  const mieFerie=(G.ferieRichieste||[]).filter(function(r){
+    const s=G.allStaff.find(function(x){return x.id===r.staff_id;});
+    return s&&repOf(s)===REP;
+  });
+  const attesa=mieFerie.filter(function(r){return r.stato==='in_attesa';})
+    .map(function(r){return{tipo:'ferie',r:r,ts:r.created_at||''};})
+    .concat(mieTurni.filter(function(r){return r.stato==='in_attesa';})
+      .map(function(r){return{tipo:'turno',r:r,ts:r.created_at||''};}));
+  attesa.sort(function(a,b){return (a.ts<b.ts)?1:-1;});
+
+  let h='<div class="tel-sett-top"><span class="tel-sett-nome">Richieste</span>'+
+    '<span class="tel-sett-stato" style="color:'+(attesa.length?'var(--red-text)':'var(--green-text)')+';">'+
+    (attesa.length?(attesa.length+' in attesa'):'niente in attesa')+'</span></div>';
+
+  if(!attesa.length){
+    h+='<div class="tel-card" style="margin-bottom:10px;"><p class="tel-nota" style="margin:0;">Nessuna richiesta da decidere.</p></div>';
+  }
+  attesa.forEach(function(x){
+    const r=x.r;
+    const p=G.allStaff.find(function(q){return q.id===r.staff_id;});
+    const nome=p?p.name:'?';
+    h+='<div class="tel-rich">';
+    if(x.tipo==='ferie'){
+      const g=(r.giorni||[]).slice().sort();
+      const dal=g.length?new Date(g[0]+'T12:00:00'):null;
+      const al=g.length?new Date(g[g.length-1]+'T12:00:00'):null;
+      const fmt=function(d){return d?d.toLocaleDateString('it-IT',{day:'numeric',month:'short'}):'';};
+      const anno=Number(String(g[0]||'').slice(0,4))||annoOggi();
+      const restano=p?ferieRestanti(p,anno):null;
+      const altri=[];
+      g.forEach(function(d){
+        feriePersoneDelGiorno(d).forEach(function(n){
+          if(n!==nome&&altri.indexOf(n)<0)altri.push(n);
+        });
+      });
+      h+='<div class="tel-rich-t"><span class="eti fe">FERIE</span>'+
+         '<span class="quando">'+(quandoTesto(r.created_at)||'')+'</span></div>'+
+         '<div class="tel-rich-n">'+nome+'</div>'+
+         '<div class="tel-rich-q">'+fmt(dal)+' &ndash; '+fmt(al)+' &middot; '+g.length+' giorn'+(g.length===1?'o':'i')+'</div>'+
+         '<div class="tel-rich-d">'+
+         '<div><span>Gli restano</span><b>'+(restano===null?'&mdash;':restano+' giorni')+'</b></div>'+
+         '<div><span>Gi&agrave; in ferie</span><b style="color:'+(altri.length?'var(--orange-text)':'var(--text2)')+';">'+
+            (altri.length?altri.join(', '):'nessuno')+'</b></div></div>'+
+         '<div class="tel-rich-b">'+
+         '<button type="button" class="no" onclick="rifiutaFerie(\''+r.id+'\')">Rifiuta</button>'+
+         '<button type="button" class="forse" onclick="approvaFerieParziale(\''+r.id+'\')">Alcuni</button>'+
+         '<button type="button" class="si" onclick="approvaFerieTutto(\''+r.id+'\')">Approva</button></div>';
+    }else{
+      const d=new Date(r.data+'T12:00:00');
+      const giorno=d.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'short'});
+      const off=String(r.turno_richiesto||'').toUpperCase()==='OFF';
+      const suo=!!(p&&(p.canDo||[]).indexOf(r.turno_richiesto)>=0);
+      const fab=off?null:fabChiedeTurno(r.data,r.turno_richiesto);
+      h+='<div class="tel-rich-t"><span class="eti tu">TURNO</span>'+
+         '<span class="quando">'+(quandoTesto(r.created_at)||'')+'</span></div>'+
+         '<div class="tel-rich-n">'+nome+'</div>'+
+         '<div class="tel-rich-q">'+giorno+' &middot; <span class="sg" style="'+shiftColorStyle(r.turno_richiesto)+'">'+
+            r.turno_richiesto+'</span></div>';
+      if(!off){
+        h+='<div class="tel-rich-d">'+
+           '<div><span>&Egrave; tra i suoi turni</span><b style="color:'+(suo?'var(--green-text)':'var(--orange-text)')+';">'+(suo?'s\u00ec':'no')+'</b></div>'+
+           '<div><span>Il fabbisogno lo chiede</span><b style="color:'+(fab===null?'var(--text2)':fab>0?'var(--green-text)':'var(--orange-text)')+';">'+
+              (fab===null?'non si sa':fab>0?('s\u00ec, '+fab):'no')+'</b></div></div>';
+      }
+      if(r.nota)h+='<div class="tel-rich-nota">&#128172; '+r.nota+'</div>';
+      h+='<div class="tel-rich-b">'+
+         '<button type="button" class="no" onclick="rispondiRichiesta(\''+r.id+'\',\'rifiutata\')">Rifiuta</button>'+
+         '<button type="button" class="si" onclick="rispondiRichiesta(\''+r.id+'\',\'approvata\')">Approva</button></div>';
+    }
+    h+='</div>';
+  });
+
+  // storico corto
+  const fatte=mieFerie.filter(function(r){return r.stato!=='in_attesa';})
+      .map(function(r){return{tipo:'ferie',r:r,ts:r.updated_at||r.created_at||''};})
+    .concat(mieTurni.filter(function(r){return r.stato!=='in_attesa';})
+      .map(function(r){return{tipo:'turno',r:r,ts:r.updated_at||r.created_at||''};}));
+  fatte.sort(function(a,b){return (a.ts<b.ts)?1:-1;});
+  if(fatte.length){
+    h+='<div class="tel-occhiello" style="margin-top:12px;">Gi&agrave; sistemate</div><div class="tel-lista">';
+    fatte.slice(0,8).forEach(function(x){
+      const r=x.r;
+      const p=G.allStaff.find(function(q){return q.id===r.staff_id;});
+      const ok=(r.stato==='approvata'||r.stato==='approvato');
+      const parz=r.stato==='parziale';
+      const che=x.tipo==='ferie'
+        ? ((r.giorni||[]).length+' giorni di ferie')
+        : (r.turno_richiesto+' di '+new Date(r.data+'T12:00:00').toLocaleDateString('it-IT',{day:'numeric',month:'short'}));
+      h+='<div class="tel-riga"><span class="tel-nome">'+(p?p.name:'?')+
+         '<em style="display:block;font-style:normal;font-size:10px;color:var(--text3);">'+che+
+         (r.updated_at?(' &middot; '+quandoTesto(r.updated_at)):'')+'</em></span>'+
+         '<span style="font-size:11px;font-weight:700;color:'+(ok?'var(--green-text)':parz?'var(--orange-text)':'var(--red-text)')+';">'+
+         (ok?'Approvata':parz?'Parziale':'Rifiutata')+'</span></div>';
+    });
+    h+='</div>';
+  }
+  // monte ferie, aperto o chiuso
+  const anno=annoOggi();
+  h+='<button type="button" class="tel-cambio" style="margin-top:12px;" onclick="TEL_MONTE=!TEL_MONTE;renderMgrTelefono(curWeek());">'+
+     '<span class="ic">\u{1F334}</span><span class="tt"><span class="t1">Monte ferie '+anno+'</span>'+
+     '<span class="t2">quanti giorni restano a ognuno</span></span>'+
+     '<span style="color:var(--text3);">'+(TEL_MONTE?'\u2303':'\u2304')+'</span></button>';
+  if(TEL_MONTE){
+    const gente=personePerVista().filter(function(q){return !isExtra(q);});
+    h+='<div class="tel-lista" style="margin-top:8px;">';
+    if(!gente.length)h+='<div class="tel-riga"><span class="tel-ore fiacco">Nessuno.</span></div>';
+    gente.forEach(function(q){
+      const disp=ferieDisponibili(q,anno), usate=ferieUsate(q.id,anno), rest=disp-usate;
+      const senza=monteAnno(q,anno)===null&&!ferieResiduo(q,anno);
+      const col=senza?'var(--text3)':rest<=0?'var(--red-text)':rest<=3?'var(--orange-text)':'var(--text)';
+      h+='<div class="tel-riga"><span class="tel-nome">'+q.name+'</span>'+
+         (senza?'<span style="font-size:11px;color:var(--text3);">monte non impostato</span>'
+               :'<span style="font-size:11px;color:var(--text2);">'+usate+' usat'+(usate===1?'o':'i')+' su '+disp+'</span>'+
+                '<span style="min-width:62px;text-align:right;font-size:13px;font-weight:700;color:'+col+';">'+rest+' giorni</span>')+
+         '</div>';
+    });
+    h+='</div>';
+    h+='<p class="tel-nota">Il monte di ogni persona si imposta da Altro &rsaquo; Ferie &rsaquo; Monte ferie.</p>';
+  }
+  h+='<p class="tel-nota">Il preavviso minimo e il contatore mensile si impostano da Altro &rsaquo; Staff &rsaquo; Richieste turno.</p>';
+  return h;
 }
 
 // --- Giorno, le postazioni ---
@@ -4131,7 +4431,7 @@ function scegliTurno(code){
   const s=SEL;
   // Dalla vista Giorno non si compila, si aggiusta: una conferma prima
   // di toccare un turno gia' scritto evita i cambi col pollice.
-  if(telManager()&&VISTA_TEL==='giorno'&&!confermaCambioGiorno(s,code)){return;}
+  if(telManager()&&VISTA_TEL!=='altro'&&!confermaCambioGiorno(s,code)){return;}
   SEL=null;chiudiPannello();
   if(!applicaTurno(s.di,s.pid,s.serv,code,true)){SEL=s;apriPannelloCasella();}
 }
@@ -7818,6 +8118,7 @@ function exportPDF(){
   });
   html+='</tbody></table><h1>Giornaliero per fascia</h1>';
   days.forEach(d=>{
+    const tipo=d.tipo;
     const fasce=fasceDelGiorno(wk,d.idx);
     const dateStr=weekDates?' '+weekDates[d.idx].getDate():'';
     html+='<h2>'+d.name+dateStr+'</h2><table><thead><tr><th class="name">Staff</th>';
@@ -7840,11 +8141,28 @@ function exportPDF(){
     html+='</tbody></table>';
   });
   html+='</body></html>';
-  const win=window.open('','_blank');
-  win.document.write(html);
-  win.document.close();
-  win.focus();
-  setTimeout(function(){win.print();},600);
+  // Da PC si apre una finestra e parte la stampa. Sul telefono, e
+  // nell'app installata, le finestre nuove sono bloccate: in quel caso
+  // si scarica il file, che poi si apre e si stampa o si condivide.
+  let win=null;
+  try{win=window.open('','_blank');}catch(e){win=null;}
+  if(win&&win.document){
+    win.document.write(html);
+    win.document.close();
+    win.focus();
+    setTimeout(function(){try{win.print();}catch(e){}},600);
+    return;
+  }
+  try{
+    const blob=new Blob([html],{type:'text/html'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download='Turni '+repLabel()+' '+wk.name+'.html';
+    document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},2000);
+  }catch(e){
+    alert('Da qui non riesco ad aprire la stampa. Apri l\'app dal browser invece che dall\'icona, e riprova.');
+  }
 }
 
 // ===== STAFF ARCHIVIATO =====
