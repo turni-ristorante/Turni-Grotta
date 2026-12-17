@@ -328,6 +328,16 @@ td.shift-cell-ro{padding:4px 8px;font-size:11px;font-weight:500;}
 .tel-sett .sg{display:block;font-size:9px;font-weight:700;border-radius:4px;padding:5px 0;line-height:1;}
 .tel-sett .sg.vuota{background:var(--bg3);color:var(--text3);}
 .tel-sett .sg.disp{background:#dcfce7;color:#166534;}
+.tel-ferie-r{cursor:pointer;}
+.tel-ferie-r.ap{background:var(--bg3);}
+.tel-ferie-g{display:flex;flex-wrap:wrap;gap:5px;padding:9px 12px 11px;background:var(--bg3);
+  border-bottom:0.5px solid var(--border);}
+.tel-ferie-g .gg{display:inline-flex;align-items:center;gap:5px;background:#fff;
+  border:0.5px solid var(--border2);border-radius:20px;padding:4px 10px;font-size:12px;font-weight:600;}
+.tel-ferie-g .gg.fut{background:var(--blue-bg);border-color:var(--blue-border);color:var(--blue-text);}
+.tel-ferie-g .gg i{font-style:normal;font-weight:400;font-size:10px;color:var(--text3);}
+.tel-ferie-g .gg.fut i{color:var(--blue-text);opacity:.75;}
+.tel-ferie-g .nota{flex-basis:100%;font-size:10px;color:var(--text3);margin-top:2px;}
 .tel-sett tr.cop td{background:var(--bg3);font-size:10px;font-weight:700;color:var(--text2);}
 .tel-sett tr.cop td.manca{color:var(--red-text);background:var(--red-bg);}
 /* Richieste dal telefono */
@@ -3025,7 +3035,8 @@ function renderFasceTelefono(wk){
 // per giorno; la griglia resta a un tocco di distanza, su "Altro".
 let VISTA_TEL='giorno';   // giorno | settimana | richieste | altro
 let TEL_PERSONA=null;     // nella Settimana: la persona aperta
-let TEL_MONTE=false;      // nelle Richieste: monte ferie aperto
+let TEL_MONTE=false;
+let TEL_FERIE_CHI=null;// di chi stiamo guardando i giorni di ferie      // nelle Richieste: monte ferie aperto
 let telMgrWk=null;        // la settimana che la vista sta gia' mostrando
 let TEL_MODO='turni';     // dentro Giorno: turni | postazioni
 
@@ -3270,20 +3281,20 @@ function telSettimana(wk){
     const haTurni=function(){
       return giorni.some(function(d){return codiciGiorno(wk,d.idx,p.id).length;});
     };
+    // ferie, malattia e riposo non sono lavorare
+    const lavora=function(){
+      return giorni.some(function(d){
+        return codiciGiorno(wk,d.idx,p.id).some(function(c){return !isFuoriServizio(c[1]);});
+      });
+    };
     // chi e' archiviato resta solo se quella settimana ha ancora turni
     if(p.attivo===false)return haTurni();
     if(FILTRO_STAFF==='extra'&&!isExtra(p)){nascosti++;return false;}
-    if(FILTRO_STAFF==='senza'&&!haTurni()){nascosti++;return false;}
-    if(!isExtra(p))return true;
-    // gli extra si vedono se quella settimana lavorano, oppure se
-    // hanno dato disponibilita': sono i nomi fra cui scegliere
-    if(haTurni())return true;
-    const libero=giorni.some(function(d){
-      const dt=dataDelGiorno(wk,d.idx);
-      return dt&&getDisp(p.id,dt);
-    });
-    if(libero&&FILTRO_STAFF!=='senza')return true;
-    nascosti++;return false;
+    if(FILTRO_STAFF==='senza'&&!lavora()){nascosti++;return false;}
+    // Con "Tutti" l'elenco e' lo stesso del PC, nomi compresi di chi
+    // quella settimana non ha ne' turni ne' disponibilita': due schermi
+    // che mostrano persone diverse sono peggio di un elenco lungo.
+    return true;
   });
   const cols=[];
   giorni.forEach(function(d){
@@ -3345,6 +3356,7 @@ function telSettimana(wk){
 
 // --- Richieste: ferie e turni chiesti, in attesa di una risposta ---
 function filtroTel(v){FILTRO_STAFF=v;chiudiPannello();SEL=null;renderMgrTelefono(curWeek());}
+function apriFerieChi(id){TEL_FERIE_CHI=(TEL_FERIE_CHI===id)?null:id;renderMgrTelefono(curWeek());}
 function telRichieste(){
   const mieTurni=(G.richieste||[]).filter(function(r){
     const s=G.allStaff.find(function(x){return x.id===r.staff_id;});
@@ -3460,11 +3472,33 @@ function telRichieste(){
       const disp=ferieDisponibili(q,anno), usate=ferieUsate(q.id,anno), rest=disp-usate;
       const senza=monteAnno(q,anno)===null&&!ferieResiduo(q,anno);
       const col=senza?'var(--text3)':rest<=0?'var(--red-text)':rest<=3?'var(--orange-text)':'var(--text)';
-      h+='<div class="tel-riga"><span class="tel-nome">'+q.name+'</span>'+
+      const aperta=TEL_FERIE_CHI===q.id;
+      h+='<div class="tel-riga tel-ferie-r'+(aperta?' ap':'')+'" onclick="apriFerieChi(\''+q.id+'\')">'+
+         '<span class="tel-nome">'+q.name+
+         (usate?'<em style="display:block;font-style:normal;font-size:10px;color:var(--text3);">'+
+                (aperta?'nascondi i giorni':'vedi i giorni presi')+'</em>':'')+'</span>'+
          (senza?'<span style="font-size:11px;color:var(--text3);">monte non impostato</span>'
                :'<span style="font-size:11px;color:var(--text2);">'+usate+' usat'+(usate===1?'o':'i')+' su '+disp+'</span>'+
                 '<span style="min-width:62px;text-align:right;font-size:13px;font-weight:700;color:'+col+';">'+rest+' giorni</span>')+
          '</div>';
+      if(aperta){
+        const per=periodiFerie(q.id,anno);
+        const oggi=dateToStr(new Date());
+        h+='<div class="tel-ferie-g">';
+        if(!per.length){
+          h+='<span class="fiacco" style="font-size:11px;">Nessun giorno di ferie nel '+anno+'.</span>';
+        }else{
+          per.forEach(function(x){
+            const futuro=x.al>=oggi;
+            h+='<span class="gg'+(futuro?' fut':'')+'">'+periodoTesto(x)+
+               (x.giorni>1?'<i>'+x.giorni+' gg</i>':'')+'</span>';
+          });
+          const fut=ferieFuture(q.id,anno);
+          h+='<div class="nota">'+usate+' giorni in tutto'+
+             (fut?(' \u00b7 '+fut+' ancora da fare (in blu)'):'')+'</div>';
+        }
+        h+='</div>';
+      }
     });
     h+='</div>';
     h+='<p class="tel-nota">Il monte di ogni persona si imposta da Altro &rsaquo; Ferie &rsaquo; Monte ferie.</p>';
@@ -4119,13 +4153,19 @@ function renderTurniCorpo(wk,wrap){
   staffPerTurni.forEach(p=>conReparto(isOspite(p)?repOf(p):null,()=>{
     const ospite=isOspite(p);
     const soloLettura=chiusa||ospite;// i turni di un ospite si cambiano nel suo reparto
-    // Check if this person has any shift in this week — if inactive and no shifts, skip
+    // Qualcosa scritto in settimana (ferie e riposi compresi): serve per
+    // non far sparire un archiviato che ha ancora delle caselle piene.
     const hasShift=!cols.every(c=>!getShiftCode(wk,c.idx,p.id,c.servizio));
+    // Lavorare e' un'altra cosa: ferie, malattia e riposo non sono turni.
+    const lavora=cols.some(function(c){
+      const v=getShiftCode(wk,c.idx,p.id,c.servizio);
+      return v&&!isFuoriServizio(v);
+    });
     const isInactive=p.attivo===false;
     if(isInactive&&!hasShift)return;// hide inactive with no shifts
     // i filtri scelti dal manager sopra la griglia
     if(isManager()){
-      if(FILTRO_STAFF==='senza'&&!hasShift){window._nascostiDalFiltro++;return;}
+      if(FILTRO_STAFF==='senza'&&!lavora){window._nascostiDalFiltro++;return;}
       if(FILTRO_STAFF==='extra'&&!isExtra(p)){window._nascostiDalFiltro++;return;}
     }
     const extra=isExtra(p);
@@ -4340,9 +4380,13 @@ function renderDayContentCorpo(wk){
     const cc=tipo==='pranzo_cena'?getShiftCode(wk,di,p.id,'cena'):getShiftCode(wk,di,p.id,null);
     // Skip inactive staff with no shifts today
     const isInactive=p.attivo===false;
+    // qualcosa scritto oggi (ferie e riposi compresi): serve solo per non
+    // far sparire un archiviato che ha ancora la casella piena
     const hasShiftToday=cp||cc;
+    // lavorare oggi e' un'altra cosa: ferie, malattia e riposo non contano
+    const lavoraOggi=(cp&&!isFuoriServizio(cp))||(cc&&!isFuoriServizio(cc));
     if(isInactive&&!hasShiftToday)return;
-    if(GIO_NASCONDI&&!hasShiftToday){nascostiGio++;return;}
+    if(GIO_NASCONDI&&!lavoraOggi){nascostiGio++;return;}
     h+=`<tr${isInactive?' style="opacity:0.6;"':''}><td class="scol" style="font-size:12px;">${p.name}${isInactive?'<span style="font-size:9px;color:var(--text3);margin-left:4px;">(arch.)</span>':''}${isManager()&&isExtra(p)?'<span class="extra-badge">Extra</span>':''}</td>`;
     fasce.forEach(f=>{
       const working=personInFascia(wk,di,p.id,f,tipo);
@@ -6530,6 +6574,30 @@ function giorniFerieUsati(staffId,anno){
   return g;
 }
 function ferieUsate(staffId,anno){return giorniFerieUsati(staffId,anno).size;}
+// I giorni di ferie non si leggono uno per uno: si raggruppano in periodi
+// di giorni consecutivi, come li racconta una persona ("dal 3 al 7").
+function periodiFerie(staffId,anno){
+  const g=[...giorniFerieUsati(staffId,anno)].sort();
+  const out=[];
+  g.forEach(function(d){
+    const ultimo=out[out.length-1];
+    if(ultimo){
+      const dopo=new Date(ultimo.al+'T12:00:00');
+      dopo.setDate(dopo.getDate()+1);
+      if(dateToStr(dopo)===d){ultimo.al=d;ultimo.giorni++;return;}
+    }
+    out.push({dal:d,al:d,giorni:1});
+  });
+  return out;
+}
+const MESI_BREVI=['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
+function periodoTesto(per){
+  const a=new Date(per.dal+'T12:00:00'), b=new Date(per.al+'T12:00:00');
+  const ma=MESI_BREVI[a.getMonth()], mb=MESI_BREVI[b.getMonth()];
+  if(per.dal===per.al)return a.getDate()+' '+ma;
+  if(ma===mb)return a.getDate()+'\u2013'+b.getDate()+' '+ma;
+  return a.getDate()+' '+ma+'\u2013'+b.getDate()+' '+mb;
+}
 // Il conteggio copre tutto l'anno, 31 dicembre compreso: le ferie
 // future gia' approvate sono quindi gia' scalate dal monte. Qui si
 // contano quelle, per poterlo dire invece di lasciarlo capire.
