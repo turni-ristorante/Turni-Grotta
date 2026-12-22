@@ -424,6 +424,17 @@ td.cambiata::after{content:'';position:absolute;top:2px;right:2px;width:7px;heig
 .pan .sigle button{min-width:58px;min-height:40px;border:0;border-radius:var(--radius);font-size:13px;
   font-weight:700;cursor:pointer;font-family:inherit;}
 .pan .sigle button.scelto{outline:2px solid var(--blue-text);outline-offset:2px;}
+/* sigla sopra, orario sotto: due righe dentro al tasto */
+.pan .sigle button.due{min-width:84px;min-height:46px;display:inline-flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:1px;line-height:1.15;padding:0 8px;}
+.pan .sigle button.due small{font-size:9.5px;font-weight:600;opacity:.82;letter-spacing:-.1px;}
+.pan .sigle button.due small i{font-style:normal;display:block;}
+.pan .sigle button[hidden]{display:none!important;}
+.pan .sigle button.primo{outline:2px dashed var(--blue-text);outline-offset:2px;}
+.pan .sigle button.primo.scelto{outline-style:solid;}
+.pan .conta{font-size:10px;color:var(--text3);margin:6px 0 6px;line-height:1.4;}
+.pan .conta.niente{color:var(--red-text);font-weight:600;}
+.pan input.sig-in.vuoto{border-color:var(--red-text);}
 .pan .sigle button.neutro{background:#fff;border:0.5px solid var(--border2);color:var(--text2);font-weight:600;}
 .pan .altri{width:100%;min-height:36px;margin-top:7px;border:1px dashed var(--border2);
   border-radius:var(--radius);background:var(--bg3);color:var(--text2);font-size:12px;cursor:pointer;
@@ -4514,6 +4525,68 @@ function applicaTurno(di,pid,serv,code,chiedi){
 }
 function applicaRuolo(key,val){setRole(key,val);}
 
+// L'orario che va sotto la sigla. Uno stato (ferie, riposo, malattia)
+// non ha orari: resta a una riga sola.
+function orarioRighe(code){
+  const sh=getShift(code);
+  if(!sh||isStato(sh))return'';
+  const r=[];
+  if(sh.s1&&sh.e1)r.push(sh.s1+'\u2013'+sh.e1);
+  if(sh.s2&&sh.e2)r.push(sh.s2+'\u2013'+sh.e2);
+  if(!r.length)return'';
+  return '<small>'+r.map(function(x){return'<i>'+x+'</i>';}).join('')+'</small>';
+}
+function tastoSigla(c,val){
+  const or=orarioRighe(c);
+  return '<button type="button" data-code="'+c+'" class="'+(or?'due ':'')+(c===val?'scelto':'')+'" '+
+         'style="'+shiftColorStyle(c)+'" onclick="scegliTurno(\''+c+'\')">'+c+or+'</button>';
+}
+// Scrivendo nel campo si tengono solo le sigle che cominciano cosi'.
+// Non si ridisegna il pannello: si nascondono i tasti, altrimenti il
+// campo perderebbe il fuoco a ogni lettera.
+function filtraSigle(v){
+  const pan=document.getElementById('pan-casella');if(!pan)return;
+  PAN_SIGLA=v;
+  const q=(v||'').trim().toUpperCase();
+  const eti=document.getElementById('eti-sigle');
+  const etiA=document.getElementById('eti-altri');
+  const box=document.getElementById('box-altri');
+  const btn=document.getElementById('btn-altri');
+  const conta=document.getElementById('sig-conta');
+  const inp=document.getElementById('pan-sigla');
+  const tasti=[].slice.call(pan.querySelectorAll('.sigle button[data-code]'));
+  tasti.forEach(function(b){b.classList.remove('primo');});
+  if(!q){
+    tasti.forEach(function(b){b.hidden=false;});
+    if(eti)eti.hidden=false;
+    if(etiA)etiA.hidden=false;
+    if(box)box.hidden=!PAN_ALTRI;
+    if(btn)btn.hidden=PAN_ALTRI;
+    if(conta)conta.hidden=true;
+    if(inp)inp.classList.remove('vuoto');
+    return;
+  }
+  // mentre cerchi, dividere "i suoi turni" da "tutti gli altri" non serve
+  if(eti)eti.hidden=true;
+  if(etiA)etiA.hidden=true;// cercando, un elenco solo
+  if(box)box.hidden=false;
+  if(btn)btn.hidden=true;
+  let primo=null,n=0;
+  tasti.forEach(function(b){
+    const ok=b.getAttribute('data-code').indexOf(q)===0;
+    b.hidden=!ok;
+    if(ok){n++;if(!primo)primo=b;}
+  });
+  if(primo)primo.classList.add('primo');
+  if(conta){
+    conta.hidden=false;
+    conta.textContent=n?(n+(n===1?' turno che comincia':' turni che cominciano')+' per '+q+
+                         ' \u00b7 Invio mette '+primo.getAttribute('data-code'))
+                      :('Nessun turno comincia per '+q);
+    conta.classList.toggle('niente',!n);
+  }
+  if(inp)inp.classList.toggle('vuoto',!n);
+}
 // --- il pannello ---
 function apriPannelloCasella(){
   chiudiPannello();
@@ -4537,32 +4610,37 @@ function apriPannelloCasella(){
     h+='<div class="eti">Scrivi la sigla</div>';
     h+='<input class="sig-in" id="pan-sigla" type="text" value="" placeholder="es. C8" '+
        'autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" '+
-       'enterkeyhint="done" oninput="PAN_SIGLA=this.value;">';
-    const tutti=turniSceglibili(val).filter(s=>!s.is_off&&!s.is_ferie);
+       'enterkeyhint="done" oninput="filtraSigle(this.value);">';
+    h+='<p class="conta" id="sig-conta" hidden></p>';
+    // Gli stati (riposo, ferie, malattia) stanno nella loro riga in fondo:
+    // qui ci vanno solo i turni veri, altrimenti MALATTIA compare due volte.
+    const tutti=turniSceglibili(val).filter(s=>!isStato(s));
     const codSuoi=((p&&p.canDo)||[]).filter(c=>tutti.some(s=>s.code===c));
     const mostraSuoi=codSuoi.length?codSuoi:tutti.map(s=>s.code);
-    h+='<div class="eti">'+(codSuoi.length?('I turni di '+(p?p.name:'')):'Turni')+'</div><div class="sigle">';
-    mostraSuoi.forEach(c=>{h+='<button type="button" class="'+(c===val?'scelto':'')+'" style="'+shiftColorStyle(c)+'" onclick="scegliTurno(\''+c+'\')">'+c+'</button>';});
+    h+='<div class="eti" id="eti-sigle">'+(codSuoi.length?('I turni di '+(p?p.name:'')):'Turni')+'</div><div class="sigle">';
+    mostraSuoi.forEach(c=>{h+=tastoSigla(c,val);});
     h+='</div>';
     if(codSuoi.length){
       const altri=tutti.map(s=>s.code).filter(c=>codSuoi.indexOf(c)<0);
-      if(PAN_ALTRI){
-        h+='<div class="eti">Tutti gli altri</div><div class="sigle">';
-        altri.forEach(c=>{h+='<button type="button" style="'+shiftColorStyle(c)+'" onclick="scegliTurno(\''+c+'\')">'+c+'</button>';});
-        h+='</div>';
-      } else if(altri.length){
-        h+='<button type="button" class="altri" onclick="PAN_ALTRI=true;apriPannelloCasella();">Tutti gli altri turni &#9662;</button>';
+      // il gruppo c'e' sempre nella pagina, anche chiuso: cosi' cercando
+      // si trovano anche i turni che non sono fra i suoi
+      if(altri.length){
+        h+='<div id="box-altri"'+(PAN_ALTRI?'':' hidden')+'><div class="eti" id="eti-altri">Tutti gli altri</div><div class="sigle">';
+        altri.forEach(c=>{h+=tastoSigla(c,val);});
+        h+='</div></div>';
+        h+='<button type="button" class="altri" id="btn-altri"'+(PAN_ALTRI?' hidden':'')+
+           ' onclick="PAN_ALTRI=true;apriPannelloCasella();">Tutti gli altri turni &#9662;</button>';
       }
     }
     const statiTurni=turniSceglibili(val).filter(isStato);
     const speciali=statiTurni.map(s=>s.code);
     h+='<div class="sigle" style="margin-top:7px;">';
-    speciali.forEach(c=>{h+='<button type="button" class="'+(c===val?'scelto':'')+'" style="'+shiftColorStyle(c)+'" onclick="scegliTurno(\''+c+'\')">'+c+'</button>';});
+    speciali.forEach(c=>{h+=tastoSigla(c,val);});
     // Se in questo reparto la malattia non esiste ancora, la si crea da qui
     if(!statiTurni.some(isAssenza))
       h+='<button type="button" class="neutro" title="Non c\'&egrave; in legenda per '+repLabel()+': la creo io" onclick="creaMalattia()">+ Malattia</button>';
     h+='<button type="button" class="neutro" onclick="scegliTurno(\'\')">Svuota</button></div>';
-    h+='<p class="hint">Invio conferma quello che hai scritto, Esc chiude. Trascina la sigla per spostarla, con Ctrl la copi.</p>';
+    h+='<p class="hint">Scrivi le prime lettere e restano solo quelle sigle. Invio mette la prima, Esc chiude. Trascina la sigla per spostarla, con Ctrl la copi.</p>';
   } else {
     const parti=SEL.key.split('_');
     const p=personaDi(parti[2]);
@@ -4586,7 +4664,7 @@ function apriPannelloCasella(){
   document.body.appendChild(pan);
   if(pan.classList.contains('pan-foglio')){
     const inp0=document.getElementById('pan-sigla');
-    if(inp0&&PAN_SIGLA)inp0.value=PAN_SIGLA;
+    if(inp0&&PAN_SIGLA){inp0.value=PAN_SIGLA;filtraSigle(PAN_SIGLA);}
     return;// il foglio sta in basso: niente calcolo di posizione
   }
   const r=td.getBoundingClientRect();
@@ -4686,7 +4764,10 @@ document.addEventListener('keydown',function(ev){
   if(inp&&ev.target===inp&&ev.key==='Enter'){
     const c=inp.value.trim().toUpperCase();
     if(!c){deseleziona();return;}
-    if(!getShift(c)){alert('La sigla '+c+' non esiste nella legenda.');return;}
+    // non serve scrivere la sigla intera: Invio mette la prima rimasta
+    const primo=document.querySelector('#pan-casella .sigle button.primo');
+    if(primo&&!primo.hidden){scegliTurno(primo.getAttribute('data-code'));return;}
+    if(!getShift(c))return;// il campo e' gia' rosso e dice che non c'e'
     scegliTurno(c);
   }
 });
